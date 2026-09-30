@@ -9,13 +9,20 @@ const engine = Engine.create();
 const render = Render.create({
 engine,
 element: document.body,
-option:{
+options:{
     wireframes: false, 
     background: '#F7F4C8',
     width : 620,
     hight : 850,
 },
 });
+const world = engine.world;
+const leftwall = Bodies.rectangle(15,395,30,790,{
 
+    isStatic: true,
+    render : {fillStyle : '#E6B143'}
+});
+
+World.add(world,[leftwall]);
 Render.run(render);
 Render.run(engine);
