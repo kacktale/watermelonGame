@@ -1,5 +1,6 @@
 
 import { FRUITS } from "./fruits.js";
+import { initEffects, playMergeEffect, addShake } from "./effects.js";
 
 // Matter.js에서 사용할 기능 가져오기
 var Engine = Matter.Engine,
@@ -36,6 +37,7 @@ const floorWall = Bodies.rectangle(310, 820, 620, 60, {
 
 // 게임 상단 기준선
 const topline = Bodies.rectangle(310, 150, 620, 2, {
+    name: "topLine", // 게임 오버 판정용 이름
     isStatic: true,  // 고정해주는 기능
     isSensor: true,  // 충돌 판정을 끄고 통과 가능하게 함
     render: { fillStyle: '#E6B143' }
@@ -59,6 +61,9 @@ World.add(world, [leftWall, rightWall, floorWall, topline]);
 // 테스트 실행
 Render.run(render);
 Runner.run(engine);
+
+// 합체 연출 시작
+initEffects(engine, render);
 
 // 현재 생성된 과일 정보 저장
 let currentBody = null;
@@ -112,10 +117,12 @@ window.onkeydown = (event) => {
             if(interval)
                 return;
             interval = setInterval(() => {
-                            Body.setPosition(currentBody, {
-                x: currentBody.position.x - 1,
-                y: currentBody.position.y
-            });
+                // 왼쪽 벽을 넘지 않을 때만 이동
+                if (currentBody.position.x - currentFruits.radius > 30)
+                    Body.setPosition(currentBody, {
+                        x: currentBody.position.x - 1,
+                        y: currentBody.position.y
+                    });
             }, 5)
             break;
 
@@ -124,15 +131,20 @@ window.onkeydown = (event) => {
             if(interval)
                 return;
             interval = setInterval(() => {
-            Body.setPosition(currentBody, {
-                x: currentBody.position.x + 1,
-                y: currentBody.position.y
-            });
-        },5)
+                // 오른쪽 벽을 넘지 않을 때만 이동
+                if (currentBody.position.x + currentFruits.radius < 590)
+                    Body.setPosition(currentBody, {
+                        x: currentBody.position.x + 1,
+                        y: currentBody.position.y
+                    });
+            }, 5)
             break;
 
         // 과일 떨어뜨리기
         case "KeyS":
+            // 이동 중에 떨어뜨려도 더 이상 끌고 가지 않도록 정지
+            clearInterval(interval);
+            interval = null;
             Sleeping.set(currentBody, false);
             disableAction = true;
 
@@ -158,6 +170,20 @@ window.onkeyup = (event) =>{
 Events.on(engine, "collisionStart", (event) => {
 
     event.pairs.forEach((collision) => {
+
+        // 과일이 위쪽 선에 닿으면 게임 오버 (떨어뜨리는 중에는 무시)
+        if (
+            !disableAction &&
+            (collision.bodyA.name == "topLine" || collision.bodyB.name == "topLine")
+        )
+        {
+            disableAction = true;
+            addShake(0.6);
+            setTimeout(() => {
+                alert("Game over");
+            }, 100);
+            return;
+        }
 
         // 과일끼리 충돌했는지 확인
         if (
@@ -210,22 +236,21 @@ Events.on(engine, "collisionStart", (event) => {
                         sprite: {
                             texture: `${newFruit.name}.png`
                         }
-                    }
+                    },
+                    restitution: 0.2,
                 }
             );
 
             World.add(world, newBody);
 
+            // 합체 연출 (과일 단계·콤보가 높을수록 더 크게)
+            playMergeEffect(index + 1, newBody.position);
 
             if(newBody.index == FRUITS.length - 1){
                 setTimeout(() => {
-                   alert("You made Watermelon\n ㅊㅋㅊㅋ") 
+                   alert("You made Watermelon\n ㅊㅋㅊㅋ")
                    disableAction = true
-                }, timeout);
-            }
-            
-            if(!disableAction && (collision.bodyA.name == "topLine") || collision.bodyB.name == "topLine"){
-                
+                }, 1000);
             }
         }
     });
